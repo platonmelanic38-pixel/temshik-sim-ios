@@ -1,0 +1,57 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack iOS bundle
+        run: |
+          unzip -o temshik_ios_bundle.zip
+          mkdir -p ios/www
+          cp index.html ios/www/index.html
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build ARM64 iOS App
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project TemshikSim.xcodeproj \
+            -scheme TemshikSim \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package TemshikSim.ipa
+        working-directory: ios
+        run: |
+          rm -rf Payload TemshikSim.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/TemshikSim.app Payload/TemshikSim.app
+          zip -qry TemshikSim.ipa Payload
+          ls -lh TemshikSim.ipa
+
+      - name: Upload TemshikSim.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: TemshikSim-iOS-IPA
+          path: ios/TemshikSim.ipa
+          retention-days: 30
